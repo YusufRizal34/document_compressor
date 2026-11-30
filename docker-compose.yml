@@ -1,0 +1,11 @@
+services:
+  docupress:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: docupress
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      - TZ=Asia/Jakarta
+    restart: unless-stopped

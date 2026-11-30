@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocuPress — Kompres PDF, Word, Excel &amp; PowerPoint</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="bg-accent bg-accent-1"></div>
+  <div class="bg-accent bg-accent-2"></div>
+
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M12 18v-6"></path>
+            <path d="M9.5 14.5L12 12l2.5 2.5"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">DocuPress</h1>
+          <p class="brand-subtitle">Kompresor Dokumen PDF &amp; Microsoft Office</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="format-pills" aria-label="Format yang didukung">
+          <span class="fmt-pill fmt-pdf">PDF</span>
+          <span class="fmt-pill fmt-word">Word</span>
+          <span class="fmt-pill fmt-excel">Excel</span>
+          <span class="fmt-pill fmt-ppt">PPT</span>
+        </div>
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Ubah Tema Terang / Gelap" aria-label="Ubah Tema">
+          <svg id="iconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="iconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-layout">
+    <section class="workspace-col">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="Unggah atau tarik file ke sini">
+        <input
+          id="fileInput"
+          type="file"
+          multiple
+          accept=".pdf,.docx,.doc,.xlsx,.xls,.pptx,.ppt"
+          hidden
+        />
+        <div class="dropzone-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+        </div>
+        <h2 class="dropzone-title">Tarik &amp; Lepas File di Sini</h2>
+        <p class="dropzone-desc">
+          atau <span class="dropzone-link">pilih file dari perangkat Anda</span> (bisa banyak file sekaligus)
+        </p>
+        <div class="dropzone-formats">
+          <span>.PDF</span>
+          <span>.DOCX / .DOC</span>
+          <span>.XLSX / .XLS</span>
+          <span>.PPTX / .PPT</span>
+        </div>
+      </div>
+
+      <div id="summaryPanel" class="summary-panel hidden">
+        <div class="summary-grid">
+          <div class="stat-box">
+            <span class="stat-label">Total Dokumen</span>
+            <strong id="statTotalFiles" class="stat-value">0 File</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Ukuran Awal</span>
+            <strong id="statOrigSize" class="stat-value">0 B</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Ukuran Akhir</span>
+            <strong id="statCompSize" class="stat-value">—</strong>
+          </div>
+          <div class="stat-box stat-box-highlight">
+            <span class="stat-label">Ruang Dihemat</span>
+            <strong id="statSaved" class="stat-value">0 B (0%)</strong>
+          </div>
+        </div>
+
+        <div class="queue-toolbar">
+          <div class="filter-tabs" role="tablist">
+            <button type="button" class="filter-tab active" data-filter="all">Semua</button>
+            <button type="button" class="filter-tab" data-filter="pdf">PDF</button>
+            <button type="button" class="filter-tab" data-filter="word">Word</button>
+            <button type="button" class="filter-tab" data-filter="excel">Excel</button>
+            <button type="button" class="filter-tab" data-filter="ppt">PPT</button>
+          </div>
+
+          <div class="toolbar-buttons">
+            <button id="addMoreBtn" type="button" class="btn btn-ghost">
+              + Tambah File
+            </button>
+            <button id="clearAllBtn" type="button" class="btn btn-danger-ghost">
+              Bersihkan
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="actionBar" class="action-bar hidden">
+        <button id="compressAllBtn" type="button" class="btn btn-primary btn-lg">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="4 14 10 14 10 20"></polyline>
+            <polyline points="20 10 14 10 14 4"></polyline>
+            <line x1="14" y1="10" x2="21" y2="3"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+          <span id="compressAllLabel">Kompres Semua File</span>
+        </button>
+
+        <button id="downloadZipBtn" type="button" class="btn btn-success btn-lg" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>Unduh Semua (.ZIP)</span>
+        </button>
+      </div>
+
+      <div id="fileList" class="file-list"></div>
+    </section>
+
+    <aside class="settings-col">
+      <div class="settings-card">
+        <div class="settings-header">
+          <h2>Pengaturan Kompresi</h2>
+          <p>Pilih metode optimasi ukuran dokumen</p>
+        </div>
+
+        <div class="mode-segmented" role="tablist" aria-label="Mode Kompresi">
+          <button type="button" class="mode-btn active" data-mode="preset">Preset</button>
+          <button type="button" class="mode-btn" data-mode="target">Target Ukuran</button>
+          <button type="button" class="mode-btn" data-mode="manual">Manual</button>
+        </div>
+
+        <div id="panelPreset" class="mode-panel">
+          <label class="preset-option selected" data-preset="light">
+            <input type="radio" name="presetLevel" value="light" />
+            <div class="preset-radio"></div>
+            <div class="preset-body">
+              <div class="preset-title-row">
+                <strong>Ringan</strong>
+                <span class="preset-tag">Kualitas 85% • 200 DPI</span>
+              </div>
+              <p>Kualitas visual sangat tajam, cocok untuk laporan cetak &amp; presentasi layar besar.</p>
+            </div>
+          </label>
+
+          <label class="preset-option active-card" data-preset="standard">
+            <input type="radio" name="presetLevel" value="standard" checked />
+            <div class="preset-radio"></div>
+            <div class="preset-body">
+              <div class="preset-title-row">
+                <strong>Standar</strong>
+                <span class="preset-badge-rec">Direkomendasikan</span>
+              </div>
+              <p>Keseimbangan terbaik antara ketajaman teks/gambar dan penghematan ukuran (68% • 144 DPI).</p>
+            </div>
+          </label>
+
+          <label class="preset-option" data-preset="extreme">
+            <input type="radio" name="presetLevel" value="extreme" />
+            <div class="preset-radio"></div>
+            <div class="preset-body">
+              <div class="preset-title-row">
+                <strong>Ekstrem</strong>
+                <span class="preset-tag">Kualitas 38% • 90 DPI</span>
+              </div>
+              <p>Ukuran sekecil mungkin untuk lampiran email atau batas unggah sistem online.</p>
+            </div>
+          </label>
+        </div>
+
+        <div id="panelTarget" class="mode-panel hidden">
+          <div class="field-group">
+            <label for="targetValueInput" class="field-label">Batas Ukuran Maksimal per File</label>
+            <div class="target-input-row">
+              <input
+                id="targetValueInput"
+                type="number"
+                min="10"
+                step="any"
+                value="1"
+                class="text-input"
+                placeholder="Contoh: 1.5"
+              />
+              <select id="targetUnitSelect" class="select-input" aria-label="Satuan ukuran">
+                <option value="KB">KB</option>
+                <option value="MB" selected>MB</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="quick-chips-wrap">
+            <span class="chips-caption">Pilihan Cepat:</span>
+            <div class="quick-chips">
+              <button type="button" class="chip-btn" data-val="200" data-unit="KB">200 KB</button>
+              <button type="button" class="chip-btn" data-val="500" data-unit="KB">500 KB</button>
+              <button type="button" class="chip-btn active" data-val="1" data-unit="MB">1 MB</button>
+              <button type="button" class="chip-btn" data-val="2" data-unit="MB">2 MB</button>
+              <button type="button" class="chip-btn" data-val="5" data-unit="MB">5 MB</button>
+            </div>
+          </div>
+
+          <div class="info-callout">
+            Sistem akan mencari kombinasi kualitas gambar &amp; DPI tertinggi secara otomatis agar ukuran hasil berada di bawah target Anda.
+          </div>
+        </div>
+
+        <div id="panelManual" class="mode-panel hidden">
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="qualitySlider">Kualitas Gambar</label>
+              <span id="qualityValueBadge" class="slider-val">68%</span>
+            </div>
+            <input id="qualitySlider" type="range" min="10" max="95" step="1" value="68" class="range-slider" />
+            <div class="slider-scale">
+              <span>10% (Kecil)</span>
+              <span>50%</span>
+              <span>95% (Tajam)</span>
+            </div>
+          </div>
+
+          <div class="slider-group">
+            <div class="slider-header">
+              <label for="dpiSlider">Resolusi Maksimal (DPI)</label>
+              <span id="dpiValueBadge" class="slider-val">144 DPI</span>
+            </div>
+            <input id="dpiSlider" type="range" min="36" max="300" step="4" value="144" class="range-slider" />
+            <div class="quick-chips dpi-chips">
+              <button type="button" class="dpi-chip" data-dpi="72">72 DPI</button>
+              <button type="button" class="dpi-chip" data-dpi="96">96 DPI</button>
+              <button type="button" class="dpi-chip active" data-dpi="144">144 DPI</button>
+              <button type="button" class="dpi-chip" data-dpi="200">200 DPI</button>
+              <button type="button" class="dpi-chip" data-dpi="300">300 DPI</button>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="advanced-section">
+          <h3 class="advanced-title">Opsi Tambahan</h3>
+
+          <label class="switch-row">
+            <div class="switch-text">
+              <span>Hapus Metadata &amp; Thumbnail</span>
+              <small>Bersihkan properti tersembunyi &amp; pratinjau dokumen</small>
+            </div>
+            <input id="stripMetaToggle" type="checkbox" checked />
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="switch-row">
+            <div class="switch-text">
+              <span>Mode Hitam-Putih (Grayscale)</span>
+              <small>Ubah gambar berwarna menjadi abu-abu agar lebih hemat</small>
+            </div>
+            <input id="grayscaleToggle" type="checkbox" />
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="switch-row">
+            <div class="switch-text">
+              <span>Izinkan Rasterisasi PDF</span>
+              <small>Ubah halaman PDF menjadi gambar bila perlu ukuran ekstrem</small>
+            </div>
+            <input id="rasterizePdfToggle" type="checkbox" />
+            <span class="switch-ui"></span>
+          </label>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
