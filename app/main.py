@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 import io
+import json
 import mimetypes
 import os
 from pathlib import Path
@@ -18,6 +19,7 @@ from pydantic import BaseModel
 
 from .compressor.dispatcher import compress_document
 from .compressor.models import CompressionOptions, SUPPORTED_EXTENSIONS
+from .compressor.redactor import scan_credentials
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -90,6 +92,31 @@ async def health():
     }
 
 
+@app.post("/api/scan-credentials")
+async def api_scan_credentials(file: UploadFile = File(...)):
+    filename = file.filename or "dokumen"
+    ext = os.path.splitext(filename)[1].lower()
+    if ext not in SUPPORTED_EXTENSIONS:
+        allowed = ", ".join(sorted(SUPPORTED_EXTENSIONS.keys()))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Format file '{ext or 'tidak dikenal'}' tidak didukung. Format yang didukung: {allowed}",
+        )
+
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="File yang diunggah kosong (0 byte).")
+
+    try:
+        scan_result = await asyncio.to_thread(scan_credentials, filename, raw_bytes)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Gagal memindai data kredensial: {exc}") from exc
+
+    return scan_result
+
+
 @app.post("/api/compress")
 async def api_compress(
     file: UploadFile = File(...),
@@ -102,6 +129,7 @@ async def api_compress(
     grayscale: bool = Form(False),
     strip_metadata: bool = Form(True),
     allow_pdf_rasterize: bool = Form(False),
+    redact_terms: Optional[str] = Form(None),
 ):
     _cleanup_expired()
 
@@ -128,6 +156,15 @@ async def api_compress(
         unit = (target_unit or "MB").upper()
         target_kb = float(target_value) * 1024.0 if unit == "MB" else float(target_value)
 
+    parsed_redact_terms: list[str] = []
+    if redact_terms:
+        try:
+            loaded = json.loads(redact_terms)
+            if isinstance(loaded, list):
+                parsed_redact_terms = [str(x).strip() for x in loaded if str(x).strip()]
+        except Exception:
+            parsed_redact_terms = [line.strip() for line in redact_terms.splitlines() if line.strip()]
+
     options = CompressionOptions(
         mode=normalized_mode,
         preset=normalized_preset,
@@ -137,6 +174,7 @@ async def api_compress(
         grayscale=bool(grayscale),
         strip_metadata=bool(strip_metadata),
         allow_pdf_rasterize=bool(allow_pdf_rasterize),
+        redact_terms=parsed_redact_terms,
     )
 
     try:
@@ -173,6 +211,7 @@ async def api_compress(
         "target_reached": result.target_reached,
         "applied_quality": result.applied_quality,
         "applied_dpi": result.applied_dpi,
+        "redacted_count": result.redacted_count,
         "notes": result.notes,
         "download_url": f"/api/download/{file_id}",
     }

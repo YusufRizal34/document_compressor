@@ -295,10 +295,88 @@
             <input id="rasterizePdfToggle" type="checkbox" />
             <span class="switch-ui"></span>
           </label>
+
+          <label class="switch-row">
+            <div class="switch-text">
+              <span>Sensor Data Kredensial</span>
+              <small>Pindai otomatis email, NIK, password &amp; bisa custom per file</small>
+            </div>
+            <input id="redactToggle" type="checkbox" />
+            <span class="switch-ui"></span>
+          </label>
         </div>
       </div>
     </aside>
   </main>
+
+  <div id="redactModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="redactModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 id="redactModalTitle" class="modal-title">Sensor Data Kredensial</h3>
+          <p id="redactModalSubtitle" class="modal-subtitle"></p>
+        </div>
+        <button id="redactModalClose" type="button" class="icon-sm-btn" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="redact-section">
+          <div class="redact-section-header">
+            <h4>Terdeteksi Otomatis</h4>
+            <div class="redact-bulk-actions">
+              <button id="redactSelectAllBtn" type="button" class="btn-link">Pilih Semua</button>
+              <button id="redactClearAllBtn" type="button" class="btn-link">Batal Semua</button>
+            </div>
+          </div>
+          <div id="redactDetectedList" class="redact-detected-list"></div>
+        </div>
+
+        <div class="redact-section">
+          <div class="redact-section-header">
+            <h4>Kata / Data Custom</h4>
+          </div>
+          <div class="redact-custom-row">
+            <input
+              id="redactCustomInput"
+              type="text"
+              class="text-input"
+              placeholder="Ketik nama, password, no rekening, dll lalu Enter..."
+            />
+            <button id="redactAddCustomBtn" type="button" class="btn btn-primary sm-btn">+ Tambah</button>
+          </div>
+          <div id="redactCustomChips" class="redact-chips"></div>
+        </div>
+
+        <div class="redact-section">
+          <div class="redact-section-header">
+            <div class="redact-preview-title-wrap">
+              <h4>Preview Sensor</h4>
+              <span id="redactPreviewCount" class="redact-cat-pill">0 bagian</span>
+            </div>
+            <div class="redact-bulk-actions">
+              <button id="redactSelectionBtn" type="button" class="btn-link">+ Sensor Teks Terpilih</button>
+              <label class="redact-peek-label">
+                <input id="redactPeekToggle" type="checkbox" />
+                <span>Intip teks asli</span>
+              </label>
+            </div>
+          </div>
+          <p class="redact-hint">Blok/sorot teks di bawah lalu klik <strong>+ Sensor Teks Terpilih</strong> jika ada data kredensial yang belum terdeteksi otomatis.</p>
+          <div id="redactPreviewBox" class="redact-preview-box"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="redactApplyAllBtn" type="button" class="btn btn-ghost sm-btn">Terapkan Custom ke Semua File</button>
+        <button id="redactSaveBtn" type="button" class="btn btn-primary sm-btn">Selesai</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 

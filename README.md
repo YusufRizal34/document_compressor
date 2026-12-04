@@ -17,6 +17,7 @@ Aplikasi web berbasis **FastAPI** untuk mengompres ukuran file dokumen (**PDF**,
   - Konversi gambar ke **Grayscale** (hitam putih).
   - Hapus metadata dokumen (**Strip Metadata**).
   - Opsi **Rasterize PDF** untuk kompresi PDF yang lebih agresif.
+  - **Sensor Data Kredensial:** Pindai otomatis data sensitif (Email, NIK/KTP, NPWP, Telepon/HP, API Key/Token, Password, Nomor Kartu) dan kustomisasi kata/data yang ingin disensor langsung per file setelah diunggah.
 - **Unduh Satuan & Massal:** Unduh file hasil kompresi satu per satu atau sekaligus dalam satu arsip `.zip`.
 - **Pembersihan Otomatis:** File hasil kompresi disimpan di direktori sementara dan otomatis dihapus setelah **2 jam** (7200 detik).
 
@@ -95,6 +96,7 @@ Docker sudah menyertakan **LibreOffice** secara otomatis sehingga konversi dan k
 | Method | Endpoint | Deskripsi |
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Cek status server dan daftar ekstensi yang didukung |
+| `POST` | `/api/scan-credentials` | Pindai otomatis data kredensial yang terdeteksi di dalam dokumen |
 | `POST` | `/api/compress` | Unggah dan kompres satu dokumen (`multipart/form-data`) |
 | `GET` | `/api/download/{file_id}` | Unduh file hasil kompresi berdasarkan `file_id` |
 | `POST` | `/api/download-zip` | Unduh beberapa file hasil kompresi dalam satu file `.zip` |
@@ -115,6 +117,7 @@ Docker sudah menyertakan **LibreOffice** secara otomatis sehingga konversi dan k
 | `grayscale` | bool | `false` | Ubah gambar menjadi hitam putih |
 | `strip_metadata` | bool | `true` | Hapus metadata dokumen |
 | `allow_pdf_rasterize` | bool | `false` | Izinkan rasterisasi halaman PDF |
+| `redact_terms` | string (JSON array) | `null` | Daftar kata/data kredensial yang akan disensor (contoh: `["user@mail.com", "rahasia123"]`) |
 
 ### Contoh Request dengan `curl`
 

@@ -2,6 +2,7 @@ import io
 import pymupdf
 from PIL import Image
 from .models import CompressionOptions, CompressionResult
+from .redactor import redact_pdf_bytes
 
 
 def _compress_pdf_vector(
@@ -128,9 +129,11 @@ def _build_result(
     applied_quality: int,
     applied_dpi: int,
     notes: list[str],
+    redacted_count: int = 0,
+    allow_keep_original: bool = True,
 ) -> CompressionResult:
     orig_size = len(original_bytes)
-    if len(candidate_bytes) >= orig_size:
+    if allow_keep_original and len(candidate_bytes) >= orig_size:
         final_bytes = original_bytes
         notes.append("File asli sudah sangat optimal sehingga ukuran asli dipertahankan.")
     else:
@@ -151,13 +154,23 @@ def _build_result(
         target_reached=target_reached,
         applied_quality=applied_quality,
         applied_dpi=applied_dpi,
+        redacted_count=redacted_count,
         notes=notes,
     )
 
 
 def compress_pdf(pdf_bytes: bytes, options: CompressionOptions) -> CompressionResult:
-    orig_size = len(pdf_bytes)
+    orig_bytes = pdf_bytes
+    orig_size = len(orig_bytes)
     notes: list[str] = []
+    redacted_count = 0
+
+    if options.redact_terms:
+        pdf_bytes, redacted_count = redact_pdf_bytes(pdf_bytes, options.redact_terms)
+        if redacted_count > 0:
+            notes.append(f"{redacted_count} bagian data kredensial berhasil disensor.")
+
+    allow_keep_original = redacted_count == 0
 
     if options.mode != "target" or not options.target_size_kb:
         quality, dpi = options.resolved_quality_and_dpi()
@@ -182,13 +195,15 @@ def compress_pdf(pdf_bytes: bytes, options: CompressionOptions) -> CompressionRe
                 notes.append("Halaman PDF dirasterisasi untuk mencapai ukuran lebih kecil.")
 
         return _build_result(
-            original_bytes=pdf_bytes,
+            original_bytes=orig_bytes,
             candidate_bytes=best,
             iterations=iters,
             target_reached=None,
             applied_quality=quality,
             applied_dpi=dpi,
             notes=notes,
+            redacted_count=redacted_count,
+            allow_keep_original=allow_keep_original,
         )
 
     target_bytes = max(1024, int(round(options.target_size_kb * 1024)))
@@ -204,16 +219,18 @@ def compress_pdf(pdf_bytes: bytes, options: CompressionOptions) -> CompressionRe
     )
     iterations += 1
 
-    if len(gentle_out) <= target_bytes or orig_size <= target_bytes:
-        best_out = gentle_out if len(gentle_out) < orig_size else pdf_bytes
+    if len(gentle_out) <= target_bytes or (allow_keep_original and orig_size <= target_bytes):
+        best_out = gentle_out if (not allow_keep_original or len(gentle_out) < orig_size) else orig_bytes
         return _build_result(
-            original_bytes=pdf_bytes,
+            original_bytes=orig_bytes,
             candidate_bytes=best_out,
             iterations=iterations,
             target_reached=True,
             applied_quality=gentle_q,
             applied_dpi=gentle_dpi,
             notes=notes,
+            redacted_count=redacted_count,
+            allow_keep_original=allow_keep_original,
         )
 
     min_q, min_dpi = 12, 48
@@ -250,13 +267,15 @@ def compress_pdf(pdf_bytes: bytes, options: CompressionOptions) -> CompressionRe
                 high = mid
 
         return _build_result(
-            original_bytes=pdf_bytes,
+            original_bytes=orig_bytes,
             candidate_bytes=best_bytes,
             iterations=iterations,
             target_reached=True,
             applied_quality=best_q,
             applied_dpi=best_dpi,
             notes=notes,
+            redacted_count=redacted_count,
+            allow_keep_original=allow_keep_original,
         )
 
     if options.allow_pdf_rasterize:
@@ -294,34 +313,40 @@ def compress_pdf(pdf_bytes: bytes, options: CompressionOptions) -> CompressionRe
 
             notes.append("Target ukuran tercapai menggunakan mode rasterisasi halaman PDF.")
             return _build_result(
-                original_bytes=pdf_bytes,
+                original_bytes=orig_bytes,
                 candidate_bytes=best_bytes,
                 iterations=iterations,
                 target_reached=True,
                 applied_quality=best_q,
                 applied_dpi=best_dpi,
                 notes=notes,
+                redacted_count=redacted_count,
+                allow_keep_original=allow_keep_original,
             )
 
         smallest = r_min_out if len(r_min_out) < len(min_vector_out) else min_vector_out
         notes.append("Batas minimum kompresi telah dicapai namun target sangat kecil.")
         return _build_result(
-            original_bytes=pdf_bytes,
+            original_bytes=orig_bytes,
             candidate_bytes=smallest,
             iterations=iterations,
             target_reached=False,
             applied_quality=r_min_q,
             applied_dpi=r_min_dpi,
             notes=notes,
+            redacted_count=redacted_count,
+            allow_keep_original=allow_keep_original,
         )
 
     notes.append("Target belum tercapai tanpa rasterisasi; aktifkan opsi Rasterisasi PDF untuk hasil lebih ekstrem.")
     return _build_result(
-        original_bytes=pdf_bytes,
+        original_bytes=orig_bytes,
         candidate_bytes=min_vector_out,
         iterations=iterations,
         target_reached=False,
         applied_quality=min_q,
         applied_dpi=min_dpi,
         notes=notes,
+        redacted_count=redacted_count,
+        allow_keep_original=allow_keep_original,
     )

@@ -39,6 +39,7 @@ class CompressionOptions:
     grayscale: bool = False
     strip_metadata: bool = True
     allow_pdf_rasterize: bool = False
+    redact_terms: list[str] = field(default_factory=list)
 
     def resolved_quality_and_dpi(self) -> tuple[int, int]:
         if self.mode == "preset":
@@ -62,4 +63,5 @@ class CompressionResult:
     target_reached: Optional[bool]
     applied_quality: int
     applied_dpi: int
+    redacted_count: int = 0
     notes: list[str] = field(default_factory=list)

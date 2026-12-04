@@ -10,6 +10,7 @@ import zipfile
 from lxml import etree
 from PIL import Image, ImageOps
 from .models import CompressionOptions, CompressionResult, SUPPORTED_EXTENSIONS
+from .redactor import redact_openxml_entries
 
 
 _COM_LOCK = threading.Lock()
@@ -352,7 +353,8 @@ def _compress_openxml_once(
     grayscale: bool,
     strip_metadata: bool,
     depth: int = 0,
-) -> bytes:
+    redact_terms: list[str] | None = None,
+) -> tuple[bytes, int]:
     if not zipfile.is_zipfile(io.BytesIO(raw_bytes)):
         raise ValueError("File dokumen Office rusak, terenkripsi sandi, atau format tidak valid.")
 
@@ -385,7 +387,7 @@ def _compress_openxml_once(
 
         if depth < 2 and "/embeddings/" in f"/{lower_arc}" and item_ext in (".docx", ".xlsx", ".pptx"):
             try:
-                emb_comp = _compress_openxml_once(
+                emb_comp, _ = _compress_openxml_once(
                     data,
                     ext=item_ext,
                     quality=quality,
@@ -393,8 +395,9 @@ def _compress_openxml_once(
                     grayscale=grayscale,
                     strip_metadata=strip_metadata,
                     depth=depth + 1,
+                    redact_terms=redact_terms,
                 )
-                if len(emb_comp) < len(data):
+                if len(emb_comp) < len(data) or redact_terms:
                     entries[arcname] = emb_comp
             except Exception:
                 pass
@@ -446,6 +449,8 @@ def _compress_openxml_once(
                 needed_defaults,
             )
 
+    redacted_hits = redact_openxml_entries(entries, redact_terms) if redact_terms else 0
+
     priority = ["[Content_Types].xml", "_rels/.rels"]
     final_order = [n for n in priority if n in entries] + [n for n in ordered_names if n not in priority and n in entries]
 
@@ -454,7 +459,7 @@ def _compress_openxml_once(
         for name in final_order:
             zout.writestr(name, entries[name])
 
-    return out_buf.getvalue()
+    return out_buf.getvalue(), redacted_hits
 
 
 def compress_office(raw_bytes: bytes, ext: str, options: CompressionOptions) -> CompressionResult:
@@ -478,8 +483,11 @@ def compress_office(raw_bytes: bytes, ext: str, options: CompressionOptions) -> 
         target_reached: bool | None,
         q: int,
         dpi: int,
+        redacted_count: int = 0,
     ) -> CompressionResult:
-        if not converted_legacy and len(candidate) >= orig_size:
+        if redacted_count > 0:
+            notes.append(f"{redacted_count} bagian data kredensial berhasil disensor.")
+        if not converted_legacy and redacted_count == 0 and len(candidate) >= orig_size:
             final_b = raw_bytes
             final_ext = ext
             notes.append("Dokumen sudah berada pada kompresi optimal sehingga ukuran asli dipertahankan.")
@@ -502,74 +510,81 @@ def compress_office(raw_bytes: bytes, ext: str, options: CompressionOptions) -> 
             target_reached=target_reached,
             applied_quality=q,
             applied_dpi=dpi,
+            redacted_count=redacted_count,
             notes=notes,
         )
 
     if options.mode != "target" or not options.target_size_kb:
         quality, dpi = options.resolved_quality_and_dpi()
-        comp_bytes = _compress_openxml_once(
+        comp_bytes, red_hits = _compress_openxml_once(
             working_bytes,
             ext=working_ext,
             quality=quality,
             max_dpi=dpi,
             grayscale=options.grayscale,
             strip_metadata=options.strip_metadata,
+            redact_terms=options.redact_terms,
         )
-        return _finalize(comp_bytes, 1, None, quality, dpi)
+        return _finalize(comp_bytes, 1, None, quality, dpi, red_hits)
 
     target_bytes = max(1024, int(round(options.target_size_kb * 1024)))
     iterations = 0
 
     gentle_q, gentle_dpi = 85, 210
-    gentle_out = _compress_openxml_once(
+    gentle_out, gentle_hits = _compress_openxml_once(
         working_bytes,
         ext=working_ext,
         quality=gentle_q,
         max_dpi=gentle_dpi,
         grayscale=options.grayscale,
         strip_metadata=options.strip_metadata,
+        redact_terms=options.redact_terms,
     )
     iterations += 1
 
     if len(gentle_out) <= target_bytes:
-        return _finalize(gentle_out, iterations, True, gentle_q, gentle_dpi)
+        return _finalize(gentle_out, iterations, True, gentle_q, gentle_dpi, gentle_hits)
 
     min_q, min_dpi = 12, 42
-    min_out = _compress_openxml_once(
+    min_out, min_hits = _compress_openxml_once(
         working_bytes,
         ext=working_ext,
         quality=min_q,
         max_dpi=min_dpi,
         grayscale=options.grayscale,
         strip_metadata=True,
+        redact_terms=options.redact_terms,
     )
     iterations += 1
 
     if len(min_out) > target_bytes:
         notes.append("Seluruh gambar dan XML telah dikompres maksimal namun konten teks/struktur melebihi batas target.")
-        return _finalize(min_out, iterations, False, min_q, min_dpi)
+        return _finalize(min_out, iterations, False, min_q, min_dpi, min_hits)
 
     best_bytes = min_out
+    best_hits = min_hits
     best_q, best_dpi = min_q, min_dpi
     low, high = 0.0, 1.0
     for _ in range(5):
         mid = (low + high) / 2.0
         cand_q = int(round(min_q + mid * (gentle_q - min_q)))
         cand_dpi = int(round(min_dpi + mid * (gentle_dpi - min_dpi)))
-        cand_out = _compress_openxml_once(
+        cand_out, cand_hits = _compress_openxml_once(
             working_bytes,
             ext=working_ext,
             quality=cand_q,
             max_dpi=cand_dpi,
             grayscale=options.grayscale,
             strip_metadata=True,
+            redact_terms=options.redact_terms,
         )
         iterations += 1
         if len(cand_out) <= target_bytes:
             best_bytes = cand_out
+            best_hits = cand_hits
             best_q, best_dpi = cand_q, cand_dpi
             low = mid
         else:
             high = mid
 
-    return _finalize(best_bytes, iterations, True, best_q, best_dpi)
+    return _finalize(best_bytes, iterations, True, best_q, best_dpi, best_hits)
